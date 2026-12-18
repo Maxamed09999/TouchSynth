@@ -6,7 +6,7 @@ on:
 
 jobs:
   build:
-        runs-on: macos-15
+    runs-on: macos-15
 
     steps:
       - name: Checkout
@@ -16,7 +16,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/theos
-                key: theos-${{ runner.os }}-v1
+          key: theos-${{ runner.os }}-v1
 
       - name: Install Theos
         env:
@@ -31,14 +31,12 @@ jobs:
           command -v ldid >/dev/null || brew install ldid
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
           echo "$HOME/theos/bin" >> "$GITHUB_PATH"
-
       - name: Logic tests
         run: |
           set -euo pipefail
           mkdir -p build
           clang -I Sources/TouchSynth Tests/logic_test.c Sources/TouchSynth/TSTouchLogic.c -o build/logic_test
           ./build/logic_test
-
       - name: Build libTouchSynth
         run: make FINALPACKAGE=1
 
@@ -53,7 +51,6 @@ jobs:
           cp .theos/obj/libTouchSynth.dylib dist/ 2>/dev/null || find .theos/obj -name libTouchSynth.dylib -maxdepth 2 -exec cp {} dist/ \;
           ls -la dist
           file dist/*.dylib
-
       - name: Upload AutoTap
         uses: actions/upload-artifact@v4
         with:
