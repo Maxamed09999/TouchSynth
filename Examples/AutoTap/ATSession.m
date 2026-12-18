@@ -3,7 +3,7 @@
 #import "TouchSynth.h"
 
 static NSString *const kDefaultsKey = @"com.gladimore.autotap.v1";
-static const NSTimeInterval kTapHoldTime = 0.05;
+static const NSTimeInterval kTapHoldTime = 0.008;
 
 @interface ATAction ()
 - (NSDictionary *)dictionary;
@@ -67,7 +67,7 @@ static const NSTimeInterval kTapHoldTime = 0.05;
 - (instancetype)init {
     if ((self = [super init])) {
         _actions = [NSMutableArray array];
-        _tapDelay = 0.5;
+        _tapDelay = 0.01;;
         _swipeDelay = 0.8;
         _swipeDuration = 0.25;
         _loopCount = 0;
