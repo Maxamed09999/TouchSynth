@@ -6,7 +6,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+        runs-on: macos-15
 
     steps:
       - name: Checkout
@@ -16,7 +16,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/theos
-          key: theos-${{ runner.os }}-intel-v1
+                key: theos-${{ runner.os }}-v1
 
       - name: Install Theos
         env:
