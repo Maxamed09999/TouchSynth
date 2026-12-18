@@ -8,7 +8,7 @@ static const CGFloat kStepRowHeight = 50;
 static const CGFloat kVisibleStepRows = 3.5;
 
 // Slider position 0...1 maps exponentially onto seconds, for fine control at the low end.
-static const NSTimeInterval kMinDelay = 0.001, kMaxDelay = 10;
+static const NSTimeInterval kMinDelay = 0.0001, kMaxDelay = 10;
 static const NSTimeInterval kMinSwipeTime = 0.001, kMaxSwipeTime = 3;
 
 static NSInteger const kLoopValues[] = {0, 1, 2, 3, 5, 10, 25, 50, 100, 250, 500, 1000};
@@ -35,12 +35,12 @@ static float ATSliderValue(NSTimeInterval seconds, NSTimeInterval min, NSTimeInt
 
 static NSTimeInterval ATSeconds(float value, NSTimeInterval min, NSTimeInterval max) {
     NSTimeInterval seconds = min * pow(max / min, value);
-    return seconds < 1 ? round(seconds * 1000) / 1000 : round(seconds * 10) / 10;
+        return seconds < 1 ? round(seconds * 10000) / 10000 : round(seconds * 10) / 10;
 }
 
 static NSString *ATFormatSeconds(NSTimeInterval seconds) {
     if (seconds < 1) {
-        return [NSString stringWithFormat:@"%.0f ms", seconds * 1000];
+        return [NSString stringWithFormat:@"%.1f ms", seconds * 1000];
     }
     return [NSString stringWithFormat:@"%.1f s", seconds];
 }
