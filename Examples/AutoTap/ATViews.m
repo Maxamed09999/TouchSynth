@@ -9,7 +9,7 @@ static const CGFloat kVisibleStepRows = 3.5;
 
 // Slider position 0...1 maps exponentially onto seconds, for fine control at the low end.
 static const NSTimeInterval kMinDelay = 0.001, kMaxDelay = 10;
-static const NSTimeInterval kMinSwipeTime = 0.05, kMaxSwipeTime = 3;
+static const NSTimeInterval kMinSwipeTime = 0.001, kMaxSwipeTime = 3;
 
 static NSInteger const kLoopValues[] = {0, 1, 2, 3, 5, 10, 25, 50, 100, 250, 500, 1000};
 
