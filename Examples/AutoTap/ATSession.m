@@ -272,4 +272,30 @@ static NSString *const kDefaultsKey = @"com.gladimore.autotap.v1";
     if (action.type == ATActionTypeSwipe) {
         [synth swipeFromPoint:action.start toPoint:action.end duration:self.swipeDuration completion:finish];
     } else {
-        static NSInteger sTapId = 1
+        static NSInteger sTapId = 4194304;
+        BOOL downOK = NO;
+        if (self.tapDelay <= 0.00011) {
+            // Ultra tap: send taps non-stop for about 20 ms, then hand control back.
+            uint64_t startNs = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+            uint64_t limitNs = 20000000ULL;
+            do {
+                for (int i = 0; i < 50; i++) {
+                    NSInteger tapId = sTapId++;
+                    downOK = [synth touchDownWithIdentifier:tapId atPoint:action.start];
+                    if (downOK) {
+                        [synth touchUpWithIdentifier:tapId atPoint:action.start];
+                    }
+                }
+            } while ((clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - startNs) < limitNs);
+        } else {
+            NSInteger tapId = sTapId++;
+            downOK = [synth touchDownWithIdentifier:tapId atPoint:action.start];
+            if (downOK) {
+                [synth touchUpWithIdentifier:tapId atPoint:action.start];
+            }
+        }
+        finish(downOK);
+    }
+}
+
+@end
