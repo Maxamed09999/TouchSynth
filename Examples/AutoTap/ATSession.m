@@ -1,5 +1,7 @@
 #import "ATSession.h"
 
+#include <time.h>
+
 #import "TouchSynth.h"
 
 // These two exist on the synthesizer; declared here so the fast tap can call them.
@@ -244,11 +246,11 @@ static NSString *const kDefaultsKey = @"com.gladimore.autotap.v1";
             }
         };
 
-        // Delay at the slider's lowest setting (0.11 ms or less): no waiting at all.
-        // Every 100 steps we pause 1 ms so the phone can still draw the screen and
-        // react to the stop button.
-        static NSUInteger sBurst = 0;
-        if (delay <= 0.00011 && (++sBurst % 100) != 0) {
+        // Ultra mode (delay slider at its lowest setting): no waiting between steps.
+        // Every 10 steps (about 80 ms) we pause 1 ms so the screen can redraw and
+        // the stop button can still be pressed.
+        static NSUInteger sStepCount = 0;
+        if (delay <= 0.00011 && (++sStepCount % 10) != 0) {
             dispatch_async(dispatch_get_main_queue(), next);
         } else {
             NSTimeInterval wait = delay <= 0.00011 ? 0.001 : delay;
@@ -260,11 +262,21 @@ static NSString *const kDefaultsKey = @"com.gladimore.autotap.v1";
     if (action.type == ATActionTypeSwipe) {
         [synth swipeFromPoint:action.start toPoint:action.end duration:self.swipeDuration completion:finish];
     } else {
-        // Fast tap burst: at the lowest delay setting, send 10 taps per step.
         static NSInteger sTapId = 1 << 22;
         BOOL downOK = NO;
-        int burst = (self.tapDelay <= 0.00011) ? 10 : 1;
-        for (int i = 0; i < burst; i++) {
+        if (self.tapDelay <= 0.00011) {
+            // Ultra tap: send taps non-stop for about 8 ms, then hand control back.
+            uint64_t startNs = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+            do {
+                for (int i = 0; i < 20; i++) {
+                    NSInteger tapId = sTapId++;
+                    downOK = [synth touchDownWithIdentifier:tapId atPoint:action.start];
+                    if (downOK) {
+                        [synth touchUpWithIdentifier:tapId atPoint:action.start];
+                    }
+                }
+            } while (clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - startNs < 8000000ULL);
+        } else {
             NSInteger tapId = sTapId++;
             downOK = [synth touchDownWithIdentifier:tapId atPoint:action.start];
             if (downOK) {
