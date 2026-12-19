@@ -2,8 +2,13 @@
 
 #import "TouchSynth.h"
 
+// These two exist on the synthesizer; declared here so the fast tap can call them.
+@interface TSTouchSynthesizer (ATFast)
+- (BOOL)touchDownWithIdentifier:(NSInteger)identifier atPoint:(CGPoint)point;
+- (BOOL)touchUpWithIdentifier:(NSInteger)identifier atPoint:(CGPoint)point;
+@end
+
 static NSString *const kDefaultsKey = @"com.gladimore.autotap.v1";
-static const NSTimeInterval kTapHoldTime = 0.002;
 
 @interface ATAction ()
 - (NSDictionary *)dictionary;
@@ -67,11 +72,11 @@ static const NSTimeInterval kTapHoldTime = 0.002;
 - (instancetype)init {
     if ((self = [super init])) {
         _actions = [NSMutableArray array];
-        _tapDelay = 0.0001;;
+        _tapDelay = 0.0;
         _swipeDelay = 0.8;
         _swipeDuration = 0.25;
         _loopCount = 0;
-        _showTouches = YES;
+        _showTouches = NO;
         [self loadSaved];
         [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(applicationWillResignActive)
@@ -230,20 +235,43 @@ static const NSTimeInterval kTapHoldTime = 0.002;
             strongSelf.onStepFinish(index, action, reachedTarget);
         }
         NSTimeInterval delay = action.type == ATActionTypeSwipe ? strongSelf.swipeDelay : strongSelf.tapDelay;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+
+        void (^next)(void) = ^{
             ATSession *innerSelf = weakSelf;
             if (innerSelf && generation == innerSelf->_generation) {
                 innerSelf->_currentIndex = index + 1;
                 [innerSelf playStepForGeneration:generation];
             }
-        });
+        };
+
+        // Delay at the slider's lowest setting (0.11 ms or less): no waiting at all.
+        // Every 100 steps we pause 1 ms so the phone can still draw the screen and
+        // react to the stop button.
+        static NSUInteger sBurst = 0;
+        if (delay <= 0.00011 && (++sBurst % 100) != 0) {
+            dispatch_async(dispatch_get_main_queue(), next);
+        } else {
+            NSTimeInterval wait = delay <= 0.00011 ? 0.001 : delay;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), next);
+        }
     };
 
     TSTouchSynthesizer *synth = TSTouchSynthesizer.sharedSynthesizer;
     if (action.type == ATActionTypeSwipe) {
         [synth swipeFromPoint:action.start toPoint:action.end duration:self.swipeDuration completion:finish];
     } else {
-        [synth tapAtPoint:action.start duration:kTapHoldTime completion:finish];
+        // Fast tap burst: at the lowest delay setting, send 10 taps per step.
+        static NSInteger sTapId = 1 << 22;
+        BOOL downOK = NO;
+        int burst = (self.tapDelay <= 0.00011) ? 10 : 1;
+        for (int i = 0; i < burst; i++) {
+            NSInteger tapId = sTapId++;
+            downOK = [synth touchDownWithIdentifier:tapId atPoint:action.start];
+            if (downOK) {
+                [synth touchUpWithIdentifier:tapId atPoint:action.start];
+            }
+        }
+        finish(downOK);
     }
 }
 
