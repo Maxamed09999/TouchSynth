@@ -236,4 +236,40 @@ static NSString *const kDefaultsKey = @"com.gladimore.autotap.v1";
         if (strongSelf.onStepFinish) {
             strongSelf.onStepFinish(index, action, reachedTarget);
         }
-        NSTimeInterval delay = action.type == ATActionTypeSwipe ? strongSelf.swipeDelay :
+
+        NSTimeInterval delay = strongSelf.tapDelay;
+        if (action.type == ATActionTypeSwipe) {
+            delay = strongSelf.swipeDelay;
+        }
+
+        void (^next)(void) = ^{
+            ATSession *innerSelf = weakSelf;
+            if (innerSelf && generation == innerSelf->_generation) {
+                innerSelf->_currentIndex = index + 1;
+                [innerSelf playStepForGeneration:generation];
+            }
+        };
+
+        // Ultra mode (delay slider at its lowest setting): no waiting between steps.
+        // Every 50 steps we pause 1 ms so the screen can redraw and the stop
+        // button can still be pressed.
+        static NSUInteger sStepCount = 0;
+        BOOL ultra = (delay <= 0.00011);
+        sStepCount++;
+        if (ultra && (sStepCount % 50) != 0) {
+            dispatch_async(dispatch_get_main_queue(), next);
+        } else {
+            NSTimeInterval wait = delay;
+            if (ultra) {
+                wait = 0.001;
+            }
+            int64_t nanos = (int64_t)(wait * NSEC_PER_SEC);
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, nanos), dispatch_get_main_queue(), next);
+        }
+    };
+
+    TSTouchSynthesizer *synth = TSTouchSynthesizer.sharedSynthesizer;
+    if (action.type == ATActionTypeSwipe) {
+        [synth swipeFromPoint:action.start toPoint:action.end duration:self.swipeDuration completion:finish];
+    } else {
+        static NSInteger sTapId = 1
